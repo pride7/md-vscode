@@ -1,7 +1,9 @@
-import { remarkStringifyOptionsCtx, type Editor } from '@milkdown/kit/core';
+import { remarkStringifyOptionsCtx, schemaCtx, serializerCtx, type Editor } from '@milkdown/kit/core';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
+import { Plugin } from '@milkdown/kit/prose/state';
 import type { NodeSchema } from '@milkdown/kit/transformer';
+import { $prose } from '@milkdown/kit/utils';
 
 /**
  * Tunes Milkdown's markdown output toward the most common conventions, so a
@@ -18,7 +20,31 @@ export function configureMarkdown(editor: Editor): void {
     ctx.update(remarkGFMPlugin.options.key, (prev) => ({ ...prev, stringLength: displayWidth }));
     ctx.update(imageBlockSchema.key, (prev) => (schemaCtx) => preserveImageAlt(prev(schemaCtx)));
   });
+  editor.use(copyInlineAsMarkdown);
 }
+
+/**
+ * Clicking a formula or an inline image selects that node alone. Milkdown only
+ * serializes whole blocks to plain text and copies nothing for it, so pasting
+ * into a text editor drops the `$...$`. Copy such nodes as inline markdown.
+ * Returning '' leaves every other slice to Milkdown's clipboard plugin.
+ */
+const copyInlineAsMarkdown = $prose(
+  (ctx) =>
+    new Plugin({
+      props: {
+        clipboardTextSerializer: (slice) => {
+          if (!slice.content.firstChild?.isInline) {
+            return '';
+          }
+          const schema = ctx.get(schemaCtx);
+          const paragraph = schema.nodes.paragraph.createAndFill(null, slice.content);
+          const doc = paragraph && schema.topNodeType.createAndFill(null, paragraph);
+          return doc ? ctx.get(serializerCtx)(doc).trimEnd() : '';
+        },
+      },
+    }),
+);
 
 /**
  * Milkdown's image block stores its resize ratio in the alt text (`![1.00](src)`),
