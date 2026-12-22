@@ -4,6 +4,7 @@ import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { Plugin } from '@milkdown/kit/prose/state';
 import type { NodeSchema } from '@milkdown/kit/transformer';
 import { $prose } from '@milkdown/kit/utils';
+import { withDollarMath } from '../src/mathDelimiters';
 
 /**
  * Tunes Milkdown's markdown output toward the most common conventions, so a
@@ -20,7 +21,7 @@ export function configureMarkdown(editor: Editor): void {
     ctx.update(remarkGFMPlugin.options.key, (prev) => ({ ...prev, stringLength: displayWidth }));
     ctx.update(imageBlockSchema.key, (prev) => (schemaCtx) => preserveImageAlt(prev(schemaCtx)));
   });
-  editor.use(copyInlineAsMarkdown);
+  editor.use(copyInlineAsMarkdown).use(pasteLatexMath);
 }
 
 /**
@@ -41,6 +42,36 @@ const copyInlineAsMarkdown = $prose(
           const paragraph = schema.nodes.paragraph.createAndFill(null, slice.content);
           const doc = paragraph && schema.topNodeType.createAndFill(null, paragraph);
           return doc ? ctx.get(serializerCtx)(doc).trimEnd() : '';
+        },
+      },
+    }),
+);
+
+/**
+ * Pastes text with `\(…\)` and `\[…\]` math as markdown with `$` math. This goes
+ * for text that comes with an HTML version too: the formulas in that are either
+ * literal text or have lost their delimiters.
+ */
+const pasteLatexMath = $prose(
+  () =>
+    new Plugin({
+      props: {
+        handleDOMEvents: {
+          paste: (view, event) => {
+            const text = event.clipboardData?.getData('text/plain');
+            // Text copied from a code editor is pasted as a code block.
+            const isCode =
+              view.state.selection.$from.parent.type.spec.code || event.clipboardData?.getData('vscode-editor-data');
+            const converted = text && !isCode ? withDollarMath(text) : text;
+            if (!view.editable || !converted || converted === text) {
+              return false;
+            }
+            event.preventDefault();
+            const clipboardData = new DataTransfer();
+            clipboardData.setData('text/plain', converted);
+            view.pasteText(converted, new ClipboardEvent('paste', { clipboardData }));
+            return true;
+          },
         },
       },
     }),
@@ -149,16 +180,4 @@ const WIDE_SYMBOLS = new Set([
 
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
-}
-
-const FRONT_MATTER = /^(?:---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)|\+\+\+[ \t]*\r?\n[\s\S]*?\r?\n\+\+\+)[ \t]*(?:\r?\n|$)(?:[ \t]*\r?\n)*/;
-
-/**
- * Splits YAML (`---`) or TOML (`+++`) front matter off the top of a document.
- * The editor has no front matter support and would turn it into a rule and a
- * setext heading, so it is kept aside verbatim, trailing blank lines included.
- */
-export function splitFrontMatter(text: string): { frontMatter: string; body: string } {
-  const match = FRONT_MATTER.exec(text);
-  return match ? { frontMatter: match[0], body: text.slice(match[0].length) } : { frontMatter: '', body: text };
 }

@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from './markdownEditorProvider';
+import { convertMathDelimiters } from './mathDelimiters';
+import { computeChange, type TextChange } from './textDiff';
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = MarkdownEditorProvider.register(context);
@@ -22,6 +24,7 @@ export function activate(context: vscode.ExtensionContext): void {
         });
       }
     }),
+    vscode.commands.registerCommand('mdWysiwyg.convertMath', (uri?: vscode.Uri) => convertMath(provider, uri)),
   );
 }
 
@@ -49,6 +52,59 @@ async function reopenWith(provider: MarkdownEditorProvider, uri: vscode.Uri | un
   if (previous && !previous.isDirty && previous !== group.activeTab && tabResource(previous)?.toString() === target.toString()) {
     await vscode.window.tabGroups.close(previous, true);
   }
+}
+
+/**
+ * Rewrites `\(…\)` and `\[…\]` math in the markdown source as `$…$` and `$$…$$`.
+ * This works on the document rather than in the WYSIWYG editor, whose parser
+ * reads the delimiters as escaped brackets and drops the backslashes.
+ */
+async function convertMath(provider: MarkdownEditorProvider, uri: vscode.Uri | undefined): Promise<void> {
+  const target = uri instanceof vscode.Uri ? uri : activeResource();
+  if (!target) {
+    void vscode.window.showInformationMessage(vscode.l10n.t('Open a Markdown file first.'));
+    return;
+  }
+
+  await provider.sync(target);
+  const document = await vscode.workspace.openTextDocument(target);
+  const original = document.getText();
+  const { changes, converted, skipped } = convertMathDelimiters(original);
+  const skippedNote = skipped > 0 ? vscode.l10n.t('{0} could not be converted safely and were left as is.', skipped) : '';
+  if (converted === 0) {
+    const none = vscode.l10n.t('No \\(…\\) or \\[…\\] math to convert.');
+    void vscode.window.showInformationMessage([none, skippedNote].filter(Boolean).join(' '));
+    return;
+  }
+  if (!(await applyChanges(document, changes))) {
+    void vscode.window.showErrorMessage(vscode.l10n.t('Failed to edit the document.'));
+    return;
+  }
+
+  // The WYSIWYG editor's own undo history doesn't include this change.
+  const result = document.getText();
+  const undo = vscode.l10n.t('Undo');
+  const done = vscode.l10n.t('Formulas converted: {0}.', converted);
+  if ((await vscode.window.showInformationMessage([done, skippedNote].filter(Boolean).join(' '), undo)) !== undo) {
+    return;
+  }
+  await provider.sync(target);
+  const current = await vscode.workspace.openTextDocument(target);
+  if (current.getText() === result) {
+    await applyChanges(current, [computeChange(result, original)!]);
+  } else {
+    void vscode.window.showWarningMessage(
+      vscode.l10n.t('The document has changed since the conversion. Undo it in the source editor instead.'),
+    );
+  }
+}
+
+function applyChanges(document: vscode.TextDocument, changes: TextChange[]): Thenable<boolean> {
+  const edit = new vscode.WorkspaceEdit();
+  for (const { start, end, text } of changes) {
+    edit.replace(document.uri, new vscode.Range(document.positionAt(start), document.positionAt(end)), text);
+  }
+  return vscode.workspace.applyEdit(edit);
 }
 
 function activeResource(): vscode.Uri | undefined {

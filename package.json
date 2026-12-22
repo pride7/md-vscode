@@ -69,6 +69,11 @@
         "command": "mdWysiwyg.toggleEditor",
         "title": "%command.toggleEditor%",
         "category": "Verso"
+      },
+      {
+        "command": "mdWysiwyg.convertMath",
+        "title": "%command.convertMath%",
+        "category": "Verso"
       }
     ],
     "keybindings": [
@@ -114,6 +119,10 @@
         },
         {
           "command": "mdWysiwyg.toggleEditor",
+          "when": "editorLangId == markdown || activeCustomEditorId == mdWysiwyg.editor"
+        },
+        {
+          "command": "mdWysiwyg.convertMath",
           "when": "editorLangId == markdown || activeCustomEditorId == mdWysiwyg.editor"
         }
       ]
@@ -167,6 +176,10 @@
     "@vscode/vsce": "^3.0.0",
     "esbuild": "^0.28.2",
     "mermaid": "^12.2.0",
-    "typescript": "~5.9.3"
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "typescript": "~5.9.3",
+    "unified": "^11.0.5"
   }
 }

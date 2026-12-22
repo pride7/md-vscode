@@ -1,5 +1,11 @@
 {
   "Failed to save image: {0}": "保存图片失败：{0}",
   "Save the document before inserting images.": "请先保存文档，再插入图片。",
-  "Open a Markdown file first.": "请先打开一个 Markdown 文件。"
+  "Open a Markdown file first.": "请先打开一个 Markdown 文件。",
+  "No \\(…\\) or \\[…\\] math to convert.": "没有需要替换的 \\(…\\) 或 \\[…\\] 公式。",
+  "Formulas converted: {0}.": "已替换 {0} 个公式。",
+  "{0} could not be converted safely and were left as is.": "另有 {0} 个无法安全替换，保持原样。",
+  "Undo": "撤销",
+  "Failed to edit the document.": "修改文档失败。",
+  "The document has changed since the conversion. Undo it in the source editor instead.": "替换之后文档又有改动，请切换到源码编辑器中撤销。"
 }

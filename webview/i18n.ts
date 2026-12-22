@@ -32,6 +32,7 @@ export interface Strings {
   strikethrough: string;
   link: string;
   inlineCode: string;
+  convertMath: string;
   more: string;
 }
 
@@ -69,6 +70,7 @@ const en: Strings = {
   strikethrough: 'Strikethrough',
   link: 'Link',
   inlineCode: 'Inline Code',
+  convertMath: 'Convert \\(…\\) and \\[…\\] math to $…$ and $$…$$',
   more: 'More',
 };
 
@@ -106,6 +108,7 @@ const zhCN: Strings = {
   strikethrough: '删除线',
   link: '链接',
   inlineCode: '行内代码',
+  convertMath: '把 \\(…\\)、\\[…\\] 公式替换为 $…$、$$…$$',
   more: '更多',
 };
 

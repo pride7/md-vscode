@@ -8,7 +8,8 @@ type WebviewMessage =
   | { type: 'edit'; text: string }
   | { type: 'markdown'; requestId: number; text: string | null }
   | { type: 'upload'; requestId: number; name: string; mime: string; data: unknown }
-  | { type: 'openLink'; href: string };
+  | { type: 'openLink'; href: string }
+  | { type: 'convertMath' };
 
 interface WebviewConfig {
   maxWidth: number;
@@ -183,6 +184,9 @@ class EditorSession implements vscode.Disposable {
         break;
       case 'openLink':
         void this.openLink(msg.href);
+        break;
+      case 'convertMath':
+        void vscode.commands.executeCommand('mdWysiwyg.convertMath', this.document.uri);
         break;
     }
   }

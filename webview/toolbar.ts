@@ -59,7 +59,7 @@ export class Toolbar {
       new Plugin({
         view: (view) => {
           this.view = view;
-          this.render(createActions(ctx, this.strings));
+          this.render(createActions(ctx, this.strings, this.convertMath));
           return {
             update: () => this.update(),
             destroy: () => {
@@ -70,7 +70,11 @@ export class Toolbar {
       }),
   );
 
-  constructor(private readonly strings: Strings) {
+  constructor(
+    private readonly strings: Strings,
+    /** Converts math delimiters in the markdown source, where they can still be told from brackets. */
+    private readonly convertMath: () => void,
+  ) {
     this.root.id = 'toolbar';
     this.root.setAttribute('role', 'toolbar');
     this.root.setAttribute('aria-label', strings.toolbar);
@@ -205,7 +209,7 @@ export class Toolbar {
 
 type ListKind = 'bullet' | 'ordered' | 'task';
 
-function createActions(ctx: Ctx, t: Strings): Actions {
+function createActions(ctx: Ctx, t: Strings, convertMath: () => void): Actions {
   const paragraph = paragraphSchema.type(ctx);
   const heading = headingSchema.type(ctx);
   const blockquote = blockquoteSchema.type(ctx);
@@ -285,6 +289,18 @@ function createActions(ctx: Ctx, t: Strings): Actions {
           label: t.image,
           icon: ICONS.image,
           command: insertBlock(imageBlockSchema.type(ctx)),
+        },
+      ],
+      [
+        {
+          label: t.convertMath,
+          icon: ICONS.convertMath,
+          command: (_state, dispatch) => {
+            if (dispatch) {
+              convertMath();
+            }
+            return true;
+          },
         },
       ],
     ],
@@ -536,6 +552,7 @@ const ICONS = {
   image: icon(
     '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   ),
+  convertMath: icon('<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'),
   more: icon('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
   inlineCode: icon('<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>'),
   codeBlock: icon('<path d="m10 9-3 3 3 3"/><path d="m14 15 3-3-3-3"/><rect x="3" y="3" width="18" height="18" rx="2"/>'),

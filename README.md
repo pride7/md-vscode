@@ -21,6 +21,7 @@ ext install pride7.verso-markdown-editor
 - **Drag handles**: hover to the left of a paragraph to drag the whole block, or insert a new block below it
 - **Code blocks**: CodeMirror with syntax highlighting and a language picker
 - **Math**: inline `$...$` and block `$$...$$`, rendered with KaTeX. Block math shows the rendered result; click it (or move into it with the arrow keys) to edit the source, and it collapses again when the cursor leaves
+- **Math from AI tools**: they often write it as `\(...\)` and `\[...\]`, which shows as math when you open or paste it. The `$` button in the toolbar turns all of it in the file into `$...$` and `$$...$$`. Only pairs with an actual formula in them count; code, links and escaped brackets like `\[1\]` are left alone
 - **Mermaid diagrams**: ```` ```mermaid ```` code blocks show as diagrams and are edited the same way as block math
 - **Floating table of contents**: as in Notion, short lines at the right edge of the editor stand for the headings. Hover them to expand a table of contents, click a heading to jump to it, and the current section is highlighted
 - **Paste or drop images**: images are saved to an `assets/` folder next to the Markdown file and inserted with a relative path
@@ -35,6 +36,7 @@ ext install pride7.verso-markdown-editor
 | Switch between source and WYSIWYG | Press `Ctrl+E` (`Cmd+E` on macOS), or click the 👁 / `</>` button at the top right of the editor |
 | Open in WYSIWYG mode | You can also right-click a file in the Explorer → "Open in WYSIWYG Editor" |
 | Open to the side | Command Palette → "Verso: Open WYSIWYG Editor to the Side" |
+| Convert `\(...\)` and `\[...\]` math | Click the `$` button in the toolbar, or Command Palette → "Verso: Convert \(…\) and \[…\] Math to $…$ and $$…$$" (this works in the source editor too). The notification that follows has an Undo button |
 | Follow a link | Hold `Ctrl` (`Cmd` on macOS) and click the link. Relative links to `.md` files open in this editor |
 | Preview an image | Double-click the image to view it over the editor. If it's scaled down, click it to toggle actual size; click outside it or press `Esc` to close |
 | Open an image file | Hold `Ctrl` (`Cmd` on macOS) and click the image to open it in VS Code's image viewer |
@@ -68,6 +70,7 @@ The WYSIWYG editor parses Markdown into a document tree and turns it back into M
 - Indented code blocks become ```` ``` ```` fenced code blocks
 - Table columns are realigned
 - Some special characters are escaped (for example, `2 * 3` becomes `2 \* 3`)
+- `\(...\)` and `\[...\]` math becomes `$...$` and `$$...$$`
 
 Files you only open without editing are never changed, and edits in the source editor never trigger this rewriting. Front matter can only be edited in source mode.
 
@@ -97,9 +100,11 @@ src/                       extension side (runs in the VS Code extension host)
   extension.ts             entry point, registers the editor and commands
   markdownEditorProvider.ts  custom editor: syncs the webview with the TextDocument, saving, images, links
   textDiff.ts              shrinks a whole-document replacement into the smallest edit
+  mathDelimiters.ts        converts \(...\) and \[...\] math to $...$ and $$...$$
+  frontMatter.ts           finds the front matter of a file (used on both sides)
 webview/                   editor page (runs in the webview)
   main.ts                  creates the Milkdown editor and handles messages from the extension
-  markdownFormat.ts        Markdown output tweaks and front matter handling
+  markdownFormat.ts        Markdown output tweaks
   docDiff.ts               updates only the blocks an outside change affects, keeping the cursor in place
   style.css                maps VS Code theme colors onto the editor
   i18n.ts                  UI strings (Chinese / English)

@@ -131,6 +131,62 @@ test('reopening the WYSIWYG editor does not modify the document', async () => {
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 });
 
+// Formulas next to things that only look like them, and formatting the editor's serializer would rewrite.
+const LATEX_MATH = [ORIGINAL + '设 \\( x_1 = 2 \\)，见 [\\[1\\]](https://example.com) 和 `\\(x\\)`：', '', '\\[', '\\frac{a}{b}', '=', 'c', '\\]', ''].join('\r\n');
+const DOLLAR_MATH = [ORIGINAL + '设 $x_1 = 2$，见 [\\[1\\]](https://example.com) 和 `\\(x\\)`：', '', '$$', '\\frac{a}{b}', '=', 'c', '$$', ''].join('\r\n');
+
+test('converts math delimiters from the WYSIWYG editor and changes nothing else', async () => {
+  const uri = createFile('math.md', LATEX_MATH);
+  await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
+  await waitFor('custom editor tab', () => tabsFor(uri).some(isCustomTab));
+  await sleep(4000);
+
+  const document = await vscode.workspace.openTextDocument(uri);
+  // The editor already shows the formulas, but doesn't touch the file on its own.
+  assert.equal(document.isDirty, false);
+  // Not awaited: the command goes on until its notification, which offers to undo, is dismissed.
+  void vscode.commands.executeCommand('mdWysiwyg.convertMath');
+  await waitFor('the conversion', () => document.isDirty);
+  // Let the update reach the webview; it must not echo a reformatted copy back.
+  await sleep(1500);
+  assert.equal(document.getText(), DOLLAR_MATH);
+  assert.ok(await document.save());
+  assert.equal(fs.readFileSync(uri.fsPath, 'utf8'), DOLLAR_MATH);
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+});
+
+test('the notification after converting math can undo it', async () => {
+  const uri = createFile('math-undo.md', LATEX_MATH);
+  await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
+  await waitFor('custom editor tab', () => tabsFor(uri).some(isCustomTab));
+  await sleep(4000);
+
+  const document = await vscode.workspace.openTextDocument(uri);
+  await vscode.commands.executeCommand('notifications.clearAll');
+  const command = vscode.commands.executeCommand('mdWysiwyg.convertMath');
+  await waitFor('the conversion', () => document.getText() === DOLLAR_MATH);
+  await sleep(1000);
+  await vscode.commands.executeCommand('notification.acceptPrimaryAction');
+  await command;
+  assert.equal(document.getText(), LATEX_MATH);
+  // Nor may the webview echo a reformatted copy of this back.
+  await sleep(1500);
+  assert.equal(document.getText(), LATEX_MATH);
+  await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+});
+
+test('converts math delimiters in the source editor as a single undo step', async () => {
+  const uri = createFile('math-source.md', LATEX_MATH);
+  const { document } = await vscode.window.showTextDocument(uri);
+  void vscode.commands.executeCommand('mdWysiwyg.convertMath');
+  await waitFor('the conversion', () => document.isDirty);
+  assert.equal(document.getText(), DOLLAR_MATH);
+
+  await vscode.commands.executeCommand('undo');
+  assert.equal(document.getText(), LATEX_MATH);
+  await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+});
+
 exports.run = async function run() {
   const extension = vscode.extensions.all.find((ext) => ext.packageJSON.name === 'verso-markdown-editor');
   assert.ok(extension, 'extension under test is not loaded');

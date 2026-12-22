@@ -9,10 +9,12 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { syntaxHighlighting } from '@codemirror/language';
 import { EditorView as CodeMirrorView } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
+import { splitFrontMatter } from '../src/frontMatter';
+import { withDollarMath } from '../src/mathDelimiters';
 import { updateDoc } from './docDiff';
 import { getStrings, type Strings } from './i18n';
 import { imageAt, showImagePreview } from './imagePreview';
-import { configureMarkdown, splitFrontMatter } from './markdownFormat';
+import { configureMarkdown } from './markdownFormat';
 import { TableOfContents } from './toc';
 import { Toolbar } from './toolbar';
 
@@ -93,10 +95,10 @@ async function init(text: string, language: string, config: WebviewConfig): Prom
   initializing = true;
   strings = getStrings(language);
   toc = new TableOfContents(strings.tableOfContents);
-  toolbar = new Toolbar(strings);
+  toolbar = new Toolbar(strings, () => vscode.postMessage({ type: 'convertMath' }));
   applyConfig(config);
 
-  const { frontMatter: initialFrontMatter, body } = splitFrontMatter(text);
+  const { frontMatter: initialFrontMatter, body } = splitSource(text);
   setFrontMatter(initialFrontMatter);
   const editor = new Crepe({
     root: document.getElementById('app'),
@@ -126,6 +128,14 @@ async function init(text: string, language: string, config: WebviewConfig): Prom
     pendingText = undefined;
     applyExternalText(queued);
   }
+}
+
+/**
+ * Prepares a markdown file for the editor. The parser would read `\[…\]` math as
+ * text in brackets, and even as a heading when one of its lines is just `=`.
+ */
+function splitSource(text: string): { frontMatter: string; body: string } {
+  return splitFrontMatter(withDollarMath(text));
 }
 
 function featureConfigs(t: Strings): CrepeConfig['featureConfigs'] {
@@ -217,7 +227,7 @@ function applyExternalText(text: string): void {
     return;
   }
   const editorView = view();
-  const { frontMatter: nextFrontMatter, body } = splitFrontMatter(text);
+  const { frontMatter: nextFrontMatter, body } = splitSource(text);
   setFrontMatter(nextFrontMatter);
   let next: ProseNode | undefined;
   try {
