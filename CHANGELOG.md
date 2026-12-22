@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - The `\(…\)` and `\[…\]` math that AI tools write shows as math when you open or paste it, instead of as text in brackets or, with a line that is just `=`, as a heading
 - `$` button in the toolbar, and a "Convert Math" command, that turn all such math in a file into `$…$` and `$$…$$`. Code, links and escaped brackets like `\[1\]` are left alone
 - Changes made outside the WYSIWYG editor no longer move its cursor or scroll position when they touch several places at once
+- Copying a formula or an inline image you clicked copies its Markdown
 
 ## 0.3.0
 

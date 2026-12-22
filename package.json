@@ -2,7 +2,7 @@
   "name": "verso-markdown-editor",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "pride7",
   "license": "MIT",
   "icon": "images/icon.png",
