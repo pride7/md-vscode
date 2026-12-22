@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changes made outside the WYSIWYG editor no longer move its cursor or scroll position when they touch several places at once
+
 ## 0.3.0
 
 - Toolbar at the top of the editor for paragraphs and headings, bold, italic, strikethrough, lists, quotes, links and images, with inline code, code blocks, math, tables and dividers under ⋯. Turn it off with `mdWysiwyg.toolbar`

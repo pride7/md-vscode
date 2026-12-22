@@ -100,6 +100,7 @@ src/                       插件端（运行在 VS Code 扩展进程中）
 webview/                   编辑器页面（运行在 webview 中）
   main.ts                  创建 Milkdown 编辑器，处理与插件端的消息
   markdownFormat.ts        Markdown 输出格式调整、Front Matter 处理
+  docDiff.ts               外部修改只更新变化的块，保持光标位置
   style.css                把 VS Code 主题颜色映射到编辑器
   i18n.ts                  界面文字（中/英）
 test/                      单元测试和集成测试

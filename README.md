@@ -100,6 +100,7 @@ src/                       extension side (runs in the VS Code extension host)
 webview/                   editor page (runs in the webview)
   main.ts                  creates the Milkdown editor and handles messages from the extension
   markdownFormat.ts        Markdown output tweaks and front matter handling
+  docDiff.ts               updates only the blocks an outside change affects, keeping the cursor in place
   style.css                maps VS Code theme colors onto the editor
   i18n.ts                  UI strings (Chinese / English)
 test/                      unit and integration tests

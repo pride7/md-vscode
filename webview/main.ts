@@ -4,10 +4,12 @@ import './style.css';
 import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { inlineCodeKeymap } from '@milkdown/kit/preset/commonmark';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import type { Transaction } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { syntaxHighlighting } from '@codemirror/language';
 import { EditorView as CodeMirrorView } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
+import { updateDoc } from './docDiff';
 import { getStrings, type Strings } from './i18n';
 import { imageAt, showImagePreview } from './imagePreview';
 import { configureMarkdown, splitFrontMatter } from './markdownFormat';
@@ -206,7 +208,7 @@ function takeUnsyncedMarkdown(): string | null {
 
 /**
  * Replaces the editor content with text that changed outside the webview.
- * Only the differing range is replaced so the cursor and scroll position
+ * Only the blocks that differ are replaced so the cursor and scroll position
  * survive, and the transaction stays out of the undo history.
  */
 function applyExternalText(text: string): void {
@@ -228,19 +230,43 @@ function applyExternalText(text: string): void {
     return;
   }
 
-  const { state } = editorView;
-  const start = state.doc.content.findDiffStart(next.content);
-  if (start !== null) {
-    let { a: endA, b: endB } = state.doc.content.findDiffEnd(next.content)!;
-    const overlap = start - Math.min(endA, endB);
-    if (overlap > 0) {
-      endA += overlap;
-      endB += overlap;
-    }
-    editorView.dispatch(state.tr.replace(start, endA, next.slice(start, endB)).setMeta('addToHistory', false));
+  const tr = updateDoc(editorView.state.tr, next);
+  if (tr.docChanged) {
+    dispatchInPlace(editorView, tr.setMeta('addToHistory', false));
   }
   // Read back after dispatch: plugins may have appended their own changes.
   syncedDoc = editorView.state.doc;
+}
+
+/**
+ * Dispatches a transaction without moving what is on screen. The browser's own
+ * scroll anchoring can't be left to it: it goes by elements, and ProseMirror
+ * may reuse those for other blocks.
+ */
+function dispatchInPlace(editorView: EditorView, tr: Transaction): void {
+  const pos = visiblePos(editorView);
+  const top = pos === undefined ? 0 : editorView.coordsAtPos(pos).top;
+  const root = document.documentElement;
+  root.style.setProperty('overflow-anchor', 'none');
+  editorView.dispatch(tr);
+  if (pos !== undefined) {
+    const newPos = Math.min(tr.mapping.map(pos), editorView.state.doc.content.size);
+    window.scrollBy(0, editorView.coordsAtPos(newPos).top - top);
+  }
+  requestAnimationFrame(() => root.style.removeProperty('overflow-anchor'));
+}
+
+/** The cursor if it is on screen, or else the start of the first line that is. */
+function visiblePos(editorView: EditorView): number | undefined {
+  const screenTop = document.getElementById('toolbar')?.offsetHeight ?? 0;
+  const { head } = editorView.state.selection;
+  const cursor = editorView.coordsAtPos(head);
+  if (cursor.top >= screenTop && cursor.bottom <= window.innerHeight) {
+    return head;
+  }
+  const { left } = editorView.dom.getBoundingClientRect();
+  const padding = Number.parseFloat(getComputedStyle(editorView.dom).paddingLeft);
+  return editorView.posAtCoords({ left: left + padding + 1, top: screenTop + 1 })?.pos;
 }
 
 /** Shows front matter read-only above the editor; it can be edited in the source view. */
